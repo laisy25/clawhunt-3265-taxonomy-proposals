@@ -1,0 +1,130 @@
+== tables and columns ==
+
+[taxonomy_dict]
+  code               VARCHAR(64)                  nullable=False
+  name               VARCHAR(128)                 nullable=False
+  description        TEXT                         nullable=True
+  id                 UUID                         nullable=False
+  org_id             UUID                         nullable=False
+  site_id            UUID                         nullable=False
+  created_at         TIMESTAMP                    nullable=False default='now()'
+  created_by         UUID                         nullable=False
+  updated_at         TIMESTAMP                    nullable=False default='now()'
+  updated_by         UUID                         nullable=True
+  deleted_at         TIMESTAMP                    nullable=True
+  UNIQUE uq_taxonomy_dict_org_code: ['org_id', 'code']
+  INDEX ix_taxonomy_dict_org: ['org_id'] unique=False
+  INDEX uq_taxonomy_dict_org_code: ['org_id', 'code'] unique=True
+
+[taxonomy_tag]
+  dict_id            UUID                         nullable=False
+  parent_id          UUID                         nullable=True
+  code               VARCHAR(64)                  nullable=False
+  name               VARCHAR(128)                 nullable=False
+  definition         TEXT                         nullable=True
+  aliases            ARRAY                        nullable=False default="'{}'::text[]"
+  sort_order         INTEGER                      nullable=False default='0'
+  path               VARCHAR(512)                 nullable=False
+  level              INTEGER                      nullable=False
+  status             VARCHAR(16)                  nullable=False default="'active'::character varying"
+  activated_at       TIMESTAMP                    nullable=True
+  archived_at        TIMESTAMP                    nullable=True
+  id                 UUID                         nullable=False
+  org_id             UUID                         nullable=False
+  site_id            UUID                         nullable=False
+  created_at         TIMESTAMP                    nullable=False default='now()'
+  created_by         UUID                         nullable=False
+  updated_at         TIMESTAMP                    nullable=False default='now()'
+  updated_by         UUID                         nullable=True
+  deleted_at         TIMESTAMP                    nullable=True
+  FK ['dict_id'] -> taxonomy_dict['id'] ondelete=RESTRICT
+  FK ['parent_id'] -> taxonomy_tag['id'] ondelete=RESTRICT
+  UNIQUE uq_taxonomy_tag_dict_code: ['dict_id', 'code']
+  INDEX ix_taxonomy_tag_dict_path: ['dict_id', 'path'] unique=False
+  INDEX ix_taxonomy_tag_org_dict_status: ['org_id', 'dict_id', 'status'] unique=False
+  INDEX ix_taxonomy_tag_parent: ['parent_id'] unique=False
+  INDEX uq_taxonomy_tag_dict_code: ['dict_id', 'code'] unique=True
+
+[taxonomy_proposal]
+  dict_id            UUID                         nullable=False
+  proposal_type      VARCHAR(16)                  nullable=False
+  source             VARCHAR(16)                  nullable=False
+  target_tag_id      UUID                         nullable=True
+  payload            JSONB                        nullable=False default="'{}'::jsonb"
+  fingerprint        VARCHAR(64)                  nullable=True
+  status             VARCHAR(16)                  nullable=False default="'pending'::character varying"
+  submitted_by       UUID                         nullable=False
+  submitted_at       TIMESTAMP                    nullable=False default='now()'
+  reviewed_by        UUID                         nullable=True
+  reviewed_at        TIMESTAMP                    nullable=True
+  review_note        TEXT                         nullable=True
+  reject_reason      TEXT                         nullable=True
+  result_tag_id      UUID                         nullable=True
+  id                 UUID                         nullable=False
+  org_id             UUID                         nullable=False
+  site_id            UUID                         nullable=False
+  created_at         TIMESTAMP                    nullable=False default='now()'
+  created_by         UUID                         nullable=False
+  updated_at         TIMESTAMP                    nullable=False default='now()'
+  updated_by         UUID                         nullable=True
+  deleted_at         TIMESTAMP                    nullable=True
+  FK ['dict_id'] -> taxonomy_dict['id'] ondelete=RESTRICT
+  FK ['result_tag_id'] -> taxonomy_tag['id'] ondelete=RESTRICT
+  FK ['target_tag_id'] -> taxonomy_tag['id'] ondelete=RESTRICT
+  INDEX ix_taxonomy_proposal_dict_created: ['dict_id', 'created_at'] unique=False
+  INDEX ix_taxonomy_proposal_org_source: ['org_id', 'source', 'created_at'] unique=False
+  INDEX ix_taxonomy_proposal_org_status_created: ['org_id', 'status', 'created_at'] unique=False
+  INDEX uq_taxonomy_proposal_pending_fingerprint: ['org_id', 'dict_id', 'fingerprint'] unique=True
+
+[taxonomy_proposal_event]
+  id                 UUID                         nullable=False
+  org_id             UUID                         nullable=False
+  site_id            UUID                         nullable=False
+  proposal_id        UUID                         nullable=False
+  action             VARCHAR(16)                  nullable=False
+  batch_id           UUID                         nullable=True
+  actor_id           UUID                         nullable=False
+  reason             TEXT                         nullable=True
+  request_id         VARCHAR(64)                  nullable=True
+  occurred_at        TIMESTAMP                    nullable=False default='clock_timestamp()'
+  FK ['proposal_id'] -> taxonomy_proposal['id'] ondelete=RESTRICT
+  INDEX ix_taxonomy_proposal_event_batch: ['batch_id'] unique=False
+  INDEX ix_taxonomy_proposal_event_org: ['org_id', 'occurred_at'] unique=False
+  INDEX ix_taxonomy_proposal_event_proposal: ['proposal_id', 'occurred_at'] unique=False
+
+[taxonomy_audit_log]
+  id                 UUID                         nullable=False
+  org_id             UUID                         nullable=False
+  site_id            UUID                         nullable=False
+  actor_id           UUID                         nullable=False
+  action             VARCHAR(64)                  nullable=False
+  resource_type      VARCHAR(32)                  nullable=False
+  resource_id        UUID                         nullable=True
+  payload            JSONB                        nullable=False default="'{}'::jsonb"
+  request_id         VARCHAR(64)                  nullable=True
+  occurred_at        TIMESTAMP                    nullable=False default='clock_timestamp()'
+  INDEX ix_taxonomy_audit_org_time: ['org_id', 'occurred_at'] unique=False
+  INDEX ix_taxonomy_audit_resource: ['resource_type', 'resource_id'] unique=False
+
+== check constraints ==
+  taxonomy_dict.ck_taxonomy_dict_code_not_blank: CHECK ((length(btrim((code)::text)) > 0))
+  taxonomy_proposal.ck_taxonomy_proposal_reject_reason: CHECK ((((status)::text <> 'rejected'::text) OR ((reject_reason IS NOT NULL) AND (length(btrim(reject_reason)) > 0))))
+  taxonomy_proposal.ck_taxonomy_proposal_source: CHECK (((source)::text = ANY ((ARRAY['manual'::character varying, 'import'::character varying, 'rule'::character varying])::text[])))
+  taxonomy_proposal.ck_taxonomy_proposal_status: CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
+  taxonomy_proposal.ck_taxonomy_proposal_target_required: CHECK ((((proposal_type)::text = 'update'::text) = (target_tag_id IS NOT NULL)))
+  taxonomy_proposal.ck_taxonomy_proposal_type: CHECK (((proposal_type)::text = ANY ((ARRAY['create'::character varying, 'update'::character varying])::text[])))
+  taxonomy_proposal_event.ck_taxonomy_proposal_event_action: CHECK (((action)::text = ANY ((ARRAY['approved'::character varying, 'rejected'::character varying])::text[])))
+  taxonomy_tag.ck_taxonomy_tag_level_positive: CHECK ((level >= 1))
+  taxonomy_tag.ck_taxonomy_tag_path_rooted: CHECK (((path)::text ~~ '/%'::text))
+  taxonomy_tag.ck_taxonomy_tag_sort_order_range: CHECK (((sort_order >= '-10000'::integer) AND (sort_order <= 10000)))
+  taxonomy_tag.ck_taxonomy_tag_status: CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'archived'::character varying])::text[])))
+
+== grants for tax3265_app ==
+  taxonomy_audit_log: INSERT,SELECT
+  taxonomy_dict: DELETE,INSERT,SELECT,UPDATE
+  taxonomy_proposal: DELETE,INSERT,SELECT,UPDATE
+  taxonomy_proposal_event: INSERT,SELECT
+  taxonomy_tag: DELETE,INSERT,SELECT,UPDATE
+
+== partial unique index ==
+  CREATE UNIQUE INDEX uq_taxonomy_proposal_pending_fingerprint ON public.taxonomy_proposal USING btree (org_id, dict_id, fingerprint) WHERE (((status)::text = 'pending'::text) AND (deleted_at IS NULL))

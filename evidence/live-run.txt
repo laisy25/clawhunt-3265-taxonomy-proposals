@@ -1,0 +1,10 @@
+GET /healthz -> 200
+GET 队列（dict_code=demo_industry, status=pending, page_size=5）-> 200 total=10 pages=2 本页 5 条，最新一条 code=c09
+GET 筛选（source=rule, type=create）-> total=5，codes=['c01', 'c03', 'c05', 'c07', 'c09']
+准备批量通过 10 条（其中 1 条 code 已被人工占用）
+POST batch-approve -> 200 batch_id=0ed6cf8f-46f9-42b4-b5ed-7fc610774122 requested=10 succeeded=9 failed=1
+  ↳ 失败行 index=9 code=proposal_conflict message=同字典内该 code 已存在，无法通过
+POST reject 无 reason -> 422 invalid_request
+POST reject 带 reason -> 200 status=rejected reason=与既有分类重复，请合并
+POST approve 普通成员 -> 403 taxonomy_review_forbidden
+GET 复核后状态分布 -> {'approved': 9, 'rejected': 1}（total=10）
