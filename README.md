@@ -1,7 +1,7 @@
 # 会员空间平台 · 字典与标签中心：复核队列接口（S2-TAX-007）
 
-交付仓库：`REPO_URL_PLACEHOLDER`（`main` 为脚手架，实现与测试在 `feature/s2-tax-007` 分支，
-PR 描述内附各项证据的固定链接）
+交付 PR：<https://github.com/laisy25/clawhunt-3265-taxonomy-proposals/pull/1>（PR 描述内附 5 份证据固定链接）
+仓库：<https://github.com/laisy25/clawhunt-3265-taxonomy-proposals>（`main` 为脚手架，实现与测试在 `feature/s2-tax-007` 分支）
 
 复核队列的列表、单条通过、单条驳回、批量通过四个接口。后端为 Python 3.11+ / FastAPI /
 SQLAlchemy 2 / Alembic / PostgreSQL 16；「通过」把条目真正落地成标签（`create` 新建、
